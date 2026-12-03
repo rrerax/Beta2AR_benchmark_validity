@@ -81,6 +81,36 @@ query.
 - **No manuscript text.** The paper revision lives in [`rrerax/supervised-enopt-preprint`](https://github.com/rrerax/supervised-enopt-preprint), where the sections, tables and figures are assembled. This repository holds the analyses that revision is built on.
 - **No claim about activity.** Every pool here uses unlabelled library molecules or generated decoys as negatives. Not one is a measured non-binder, so all of these numbers are ranking statements.
 
+## Two measurements added on 3 December
+
+`pool_size_scaling.py` re-matches with a higher negatives-per-active cap. The December exam used a cap of five, giving 1,196 molecules and 11 top-1% slots. Raising the cap costs no docking, because the negatives were already docked:
+
+| Cap | Actives | Negatives | Molecules | top-1% slots | 4LDE AUROC | logP | EF1% |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 5 | 203 | 993 | 1,196 | 11 | 0.584 | 0.507 | 0.49 |
+| 20 | 200 | 3,529 | 3,729 | 37 | 0.596 | 0.514 | 1.00 |
+| **50** | **198** | **6,365** | **6,563** | **65** | **0.609** | **0.513** | **1.01** |
+
+The December figure of 0.584 was therefore an underestimate caused by the pool size. logP stays at chance at every cap, which is the check that the calipers work. EF1% stays at about 1: the docking signal exists in the overall ranking but not at the head of the list, which is the only part a screen uses.
+
+`capacity_scaling.py` asks whether the ceiling is model capacity or information. It is information:
+
+| Model | AUROC |
+|---|---:|
+| logistic regression, 6 parameters | 0.5692 |
+| XGBoost depth 3 | **0.5835** |
+| XGBoost depth 6 (used in the paper) | 0.5754 |
+| XGBoost depth 12 | 0.5665 |
+| XGBoost depth 12, 200 trees | 0.5565 |
+
+Adding capacity makes it worse. The five docking scores correlate at 0.74-0.96 pairwise, which is about 1.2 independent features. That is why residual connections and attention do not address this problem: they are fixes for optimisation difficulty and long-range dependence, not for an input with one feature's worth of information.
+
+`recompute_stage2_baselines.py` corrects a sign error in the published Stage-2 baselines, described in `docs/calibration_2026-12-01.md` in the main repository.
+
+## The forward plan
+
+`docs/plan_fix_benchmark_then_features_2026-12-03.md` sets out two stages: fix the benchmark (zero docking cost, the cap table above), then replace the five docking scores with 44 contact features (15,920 docking runs, requires poses that are no longer on disk). It also lists six approaches already measured and rejected, so they are not retried.
+
 ## The two limits that matter
 
 1. **The evaluable pool is small.** Eleven top-1% slots is the minimum that satisifies the pre-registered rule, and at eleven slots the enrichment factor is noisy: the ensemble places about four actives in its top eleven while 4LDE places about one, at equal AUROC. AUROC, EF5% and EF10% are the usable columns; EF1% is not.
